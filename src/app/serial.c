@@ -1,4 +1,6 @@
+#include "stm32f446xx.h"
 #include "bsp_uart.h"
+volatile uint32_t serial_tx_drops;
 #include "serial.h"
 #include "crc.h"
 
@@ -11,7 +13,7 @@
 #define SERIAL_TIMESTAMP_SIZE_BYTES 4
 #define SERIAL_ID_SIZE_BYTES 1
 #define SERIAL_LEN_SIZE_BYTES 1
-#define SERIAL_LEN_POS (SERIAL_TIMESTAMP_SIZE_BYTES+SERIAL_ID_SIZE_BYTES-1)
+#define SERIAL_LEN_POS (SERIAL_TIMESTAMP_SIZE_BYTES+SERIAL_ID_SIZE_BYTES)
 #define SERIAL_PAYLOAD_BYTES 8
 #define SERIAL_CRC_SIZE_BYTES 1
 #define SERIAL_NON_PAYLOAD_SIZE_BYTES (SERIAL_TIMESTAMP_SIZE_BYTES+SERIAL_ID_SIZE_BYTES+SERIAL_LEN_SIZE_BYTES+SERIAL_CRC_SIZE_BYTES)
@@ -46,7 +48,7 @@ void Serial_SendStuffedBytes(uint8_t byte){
 }
 
 void Serial_Send(const Serial_TypeDef* serial){
-    uint8_t payload_len = (serial->length);
+    /* Wire payload is fixed at eight bytes even for short DLCs. */
     // -1 excluding the crc byte
     uint8_t frame_len = SERIAL_PAYLOAD_BYTES+SERIAL_NON_PAYLOAD_SIZE_BYTES-1;
 
@@ -59,7 +61,12 @@ void Serial_Send(const Serial_TypeDef* serial){
     }
     needed += Serial_StuffedSize(crc);
 
+    /* Main and SysTick share one TX queue. Reserve and publish one whole frame. */
+    uint32_t previous_mask = __get_PRIMASK();
+    __disable_irq();
     if(uart_transmit_space() < needed){
+        ++serial_tx_drops;
+        __set_PRIMASK(previous_mask);
         return; 
     }
 
@@ -70,6 +77,7 @@ void Serial_Send(const Serial_TypeDef* serial){
     }
     Serial_SendStuffedBytes(crc);
     uart_transmit_byte(SERIAL_END_BYTE);
+    __set_PRIMASK(previous_mask);
 }
 
 
@@ -79,7 +87,7 @@ uint8_t Serial_Receive(Serial_TypeDef* serial){
     static uint8_t started=0;
     static uint8_t escaped=0;
 
-    static uint8_t frame_ready = 0;
+    uint8_t frame_ready = 0;
     uint8_t ret=0;
     
     while(1){
@@ -105,7 +113,9 @@ uint8_t Serial_Receive(Serial_TypeDef* serial){
                 escaped=1;
             }
             else if(byte==SERIAL_END_BYTE){
-                if(idx == raw_bytes[SERIAL_LEN_POS]+SERIAL_NON_PAYLOAD_SIZE_BYTES){
+                if(idx >= SERIAL_NON_PAYLOAD_SIZE_BYTES && raw_bytes[SERIAL_LEN_POS] <= 8 &&
+                   (idx == 8 + SERIAL_NON_PAYLOAD_SIZE_BYTES ||
+                    idx == raw_bytes[SERIAL_LEN_POS]+SERIAL_NON_PAYLOAD_SIZE_BYTES)){
                     frame_ready=1;
                 }else{
                     idx=0;
@@ -129,17 +139,18 @@ uint8_t Serial_Receive(Serial_TypeDef* serial){
     }
     
     if(frame_ready && idx>1){
-        idx=0;
-        Serial_TypeDef* frame = (Serial_TypeDef* )raw_bytes;
-        uint8_t payload_len = frame->length;
-        uint8_t frame_len = payload_len+SERIAL_NON_PAYLOAD_SIZE_BYTES-1;
+        uint8_t frame_len = idx - 1;
+        uint8_t payload_len = raw_bytes[SERIAL_LEN_POS];
+        idx = 0;
         uint8_t rx_crc = *(raw_bytes+frame_len);
         uint8_t cal_crc = crc8_cal(raw_bytes,frame_len);
         if(cal_crc==rx_crc){
-            serial->id = frame->id;
-            serial->length = frame->length;
+            serial->time_stamp = (uint32_t)raw_bytes[0] | ((uint32_t)raw_bytes[1] << 8) |
+                ((uint32_t)raw_bytes[2] << 16) | ((uint32_t)raw_bytes[3] << 24);
+            serial->id = raw_bytes[4];
+            serial->length = payload_len;
             for(int i=0;i<payload_len;i++){
-                serial->data[i] = frame->data[i];
+                serial->data[i] = raw_bytes[6+i];
             }
         ret=1;
         }

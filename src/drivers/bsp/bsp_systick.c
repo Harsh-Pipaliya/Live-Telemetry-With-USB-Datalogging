@@ -9,15 +9,10 @@ static Systick_ISR_TypeDef systick_callback = NULL;
 volatile uint32_t SysTick_CNT;
 
 void SysTick_Init(){
-    SysTick->LOAD &= ~(0xFFFFFF);
-    SysTick->LOAD |= 210000;
-
+    /* 168 MHz / 8; 210000 clocks per 10 ms. SysTick is a core exception. */
+    SysTick->LOAD = 210000U - 1U;
     SysTick->VAL = 0;
-
-    SysTick->CTRL |= 0x2;
-    SysTick->CTRL |=0x1;
-
-    NVIC_EnableIRQ(SysTick_IRQn);
+    SysTick->CTRL = SysTick_CTRL_TICKINT_Msk | SysTick_CTRL_ENABLE_Msk;
 }
 
 void SysTick_ISR_Attach(Systick_ISR_TypeDef callback){

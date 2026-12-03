@@ -45,6 +45,9 @@ uint32_t const isr_vector[] = {
 
 void Reset_Handler(void)
 {
+    /* The build targets the hardware FPU. Grant CP10/CP11 access before C code. */
+    *(volatile uint32_t *)0xE000ED88UL |= 0xFU << 20;
+    __asm volatile ("dsb\n isb" ::: "memory");
     uint32_t *pSrc = _sidata;
     uint32_t *pDst = _sdata;
     while (pDst < _edata)

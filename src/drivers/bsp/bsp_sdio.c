@@ -198,9 +198,9 @@ static SD_Status_t SD_SendAppCommand(uint32_t acmd, uint32_t arg, uint32_t resp_
 /* Wait for card to return to TRAN (Transmission) state (state 4) */
 static SD_Status_t SD_WaitUntilCardReady(void) {
     uint32_t resp;
-    uint32_t timeout = SDIO_BUSY_TIMEOUT_COUNT;
+    uint32_t start = SysTick_CNT;
 
-    while (timeout--) {
+    while (SysTick_CNT - start < 500U) {
         SD_Status_t status = SD_SendCommand(CMD13_SEND_STATUS, sd_debug.rca << 16U, SDIO_RESP_SHORT, &resp);
         if (status == SD_OK) {
             /* Bit 8 is READY_FOR_DATA, Bits 12:9 are CURRENT_STATE (4 = TRAN) */
@@ -294,6 +294,7 @@ static void SD_GPIO_Init(void) {
 }
 
 void SD_CD_Init(void) {
+    if (!SD_USE_CARD_DETECT) return;
     RCC->AHB1ENR |= SD_CD_RCC_AHB1ENR;
 
     /* Input mode (00) with internal pull-up (01) */
@@ -303,6 +304,7 @@ void SD_CD_Init(void) {
 }
 
 bool SD_IsCardDetected(void) {
+    if (!SD_USE_CARD_DETECT) return true;
     uint32_t pin_state = (SD_CD_GPIO_PORT->IDR >> SD_CD_GPIO_PIN) & 0x1U;
 #if SD_CD_ACTIVE_LOW
     return (pin_state == 0U);
@@ -350,7 +352,7 @@ SD_Status_t SD_Init(void) {
     SD_SetClock(118, 0);
 
     /* Supply at least 74 clock cycles before sending CMD0 */
-    for (volatile int i = 0; i < 5000; i++);
+    SysTick_DelayMs(20);
 
     /* 4. CMD0: GO_IDLE_STATE (Reset all cards to idle state) */
     status = SD_SendCommand(CMD0_GO_IDLE_STATE, 0, SDIO_RESP_NONE, NULL);
@@ -378,9 +380,9 @@ SD_Status_t SD_Init(void) {
         acmd41_arg |= 0x40000000; /* HCS = 1 (High Capacity Support) */
     }
 
-    uint32_t retry = 500;
+    uint32_t start = SysTick_CNT;
     bool card_ready = false;
-    while (retry--) {
+    while (SysTick_CNT - start < 1000U) {
         status = SD_SendAppCommand(ACMD41_SD_SEND_OP_COND, acmd41_arg, SDIO_RESP_SHORT, &resp);
         if (status == SD_OK && (resp & 0x80000000U)) {
             /* Card power-up status bit is 1: card ready */
@@ -437,7 +439,10 @@ SD_Status_t SD_Init(void) {
         sd_debug.sector_count = (c_size + 1) * 1024U;
     } else {
         /* CSD V1.0 standard capacity */
-        sd_debug.sector_count = 62521344; /* Default ~32GB fallback */
+        uint32_t c_size = ((csd1 & 0x3FFU) << 2) | (csd2 >> 30);
+        uint32_t mult = (csd2 >> 15) & 7U;
+        uint32_t read_bl_len = (csd1 >> 16) & 15U;
+        sd_debug.sector_count = (uint32_t)(((uint64_t)(c_size + 1) << (mult + 2 + read_bl_len)) >> 9);
     }
 
     /* 10. CMD7: SELECT_DESELECT_CARD (Transition card to TRAN state) */
@@ -486,7 +491,7 @@ SD_Status_t SD_Init(void) {
 }
 
 uint32_t SD_GetSectorCount(void) {
-    return (sd_debug.sector_count > 0) ? sd_debug.sector_count : 62521344;
+    return sd_debug.sector_count;
 }
 
 /* Configure DMA2 Stream 3 Channel 4 for SDIO

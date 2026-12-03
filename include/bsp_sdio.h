@@ -16,12 +16,13 @@
 #define SDIO_TRANSFER_CLKDIV SDIO_CLKDIV
 
 /* Set to 1 to enable human-readable debug prints over USART2; 0 for zero overhead */
-#define SDIO_DEBUG_LOG       1
+#define SDIO_DEBUG_LOG       0
 #define SDIO_DEBUG_PRINT     SDIO_DEBUG_LOG
 
 #define SD_BLOCK_SIZE        512
 
 /* Card Detect (CD) GPIO configuration (Active-Low: shorted to GND when card inserted) */
+#define SD_USE_CARD_DETECT   1 /* Set to 0 if socket CD is unconnected. */
 #define SD_CD_GPIO_PORT      GPIOC
 #define SD_CD_GPIO_PIN       7U
 #define SD_CD_RCC_AHB1ENR    RCC_AHB1ENR_GPIOCEN

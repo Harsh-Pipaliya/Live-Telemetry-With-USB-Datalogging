@@ -42,18 +42,11 @@ DSTATUS disk_initialize (
         return Stat;
     }
 
-    uint8_t attempts = 0;
-    const uint8_t max_attempts = 5;
-
-    while (attempts < max_attempts) {
-        if (SD_Init() == SD_OK) {
-            Stat &= ~(STA_NOINIT | STA_NODISK);
-            return Stat;
-        }
-        attempts++;
-        SysTick_DelayMs(50);
+    /* Main schedules a new mount on failure, outside the per-frame path. */
+    if (SD_Init() == SD_OK) {
+        Stat = 0;
+        return Stat;
     }
-
     Stat = STA_NOINIT;
     return Stat;
 }

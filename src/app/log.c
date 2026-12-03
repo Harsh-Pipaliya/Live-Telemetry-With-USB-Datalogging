@@ -13,8 +13,7 @@ FIL File;
 #define MAX_LOG_FILES 1000
 
 char file_name[20];
-static uint32_t log_bytes_written = 0;
-uint8_t file_ready = 1;
+
 
 DWORD get_fattime(void) {
     
@@ -90,11 +89,11 @@ uint8_t Log_Init(){
     if(!Log_Get_File(file_name)){
         return 0;
     }
-    res = f_open(&File,file_name,FA_WRITE | FA_CREATE_ALWAYS);
+    res = f_open(&File,file_name,FA_WRITE | FA_CREATE_NEW);
     if(res!=FR_OK){
         return 0;
     }
-    log_bytes_written = 0;
+
     return 1;
 }
 
@@ -112,51 +111,20 @@ static uint8_t Log_IsFatalError(FRESULT res) {
 }
 
 LogWriteStatus Log_Write(const void* data_ptr,UINT data_size){
-    FRESULT res;
-    UINT bw;
-    const uint8_t max_attempts = 3;
-
-    for(int attempts=0; attempts< max_attempts;attempts++) {
-
-        if(file_ready){
-            res = f_write(&File, data_ptr, data_size, &bw);
-        if (res == FR_OK && bw == data_size) {
-            log_bytes_written+=bw;
-            return LOG_WRITE_OK; 
-        }
-
-        if(Log_IsFatalError(res)){
-            return LOG_WRITE_FAIL_FATAL;
-        }
-        
-        SysTick_DelayMs(30*(attempts+1));
-        f_close(&File);
-        }
-        
-        file_ready=0;
-
-        if(f_mount(&FatFs,STORAGE_DRIVE,1)==FR_OK &&
-           f_chdrive(STORAGE_DRIVE)==FR_OK &&
-           f_chdir(STORAGE_FOLDER)==FR_OK &&
-           f_open(&File,file_name,FA_WRITE|FA_OPEN_ALWAYS)==FR_OK){
-
-            FSIZE_t actual_size = f_size(&File);
-            log_bytes_written = actual_size;
-
-            if(f_lseek(&File,log_bytes_written)==FR_OK){
-                file_ready=1;
-            }
-        }
-        
-    }
-    return LOG_WRITE_FAIL_RETRYABLE;
-}
-
-void Log_Stop(){
+    UINT written = 0;
+    FRESULT result = f_write(&File, data_ptr, data_size, &written);
+    if (result == FR_OK && written == data_size) return LOG_WRITE_OK;
+    /* A partial record may already exist. Do not blindly append it again.
+     * Close this segment; the main loop opens a fresh numbered file on retry. */
     f_close(&File);
+    return Log_IsFatalError(result) ? LOG_WRITE_FAIL_FATAL : LOG_WRITE_FAIL_RETRYABLE;
 }
 
-void Log_Flush(){
-    f_sync(&File);
-}
+void Log_Stop(void) { f_close(&File); }
 
+uint8_t Log_Flush(void)
+{
+    if (f_sync(&File) == FR_OK) return 1;
+    f_close(&File);
+    return 0;
+}

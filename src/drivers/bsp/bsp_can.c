@@ -33,7 +33,8 @@ int CAN_Init(){
     
     CAN_GPIO_Init();
 
-    CAN1->MCR |= CAN_MCR_RESET;
+    RCC->APB1RSTR |= RCC_APB1RSTR_CAN1RST;
+    RCC->APB1RSTR &= ~RCC_APB1RSTR_CAN1RST;
     CAN1->MCR &= ~CAN_MCR_SLEEP;
     CAN1->MCR |= CAN_MCR_INRQ;
     cntdwn_tim = CAN_MSR_INAK_TIMOUT;
@@ -190,19 +191,20 @@ int CAN_Frame_Receive(CAN_Frame_TypeDef* frame){
     }
     frame->rtr = (CAN1->sFIFOMailBox[pending_fifo].RIR & CAN_RI0R_RTR_Msk) >> CAN_RI0R_RTR_Pos;
     frame->dlc = CAN1->sFIFOMailBox[pending_fifo].RDTR & CAN_RDT0R_DLC_Msk;
+    if (frame->dlc > 8) frame->dlc = 8; /* CAN 2.0 carries at most eight bytes. */
     rxdlr = CAN1->sFIFOMailBox[pending_fifo].RDLR;
     rxdhr = CAN1->sFIFOMailBox[pending_fifo].RDHR;
-    for(int i =0; i < frame->dlc; i++){
+    for(int i =0; !frame->rtr && i < frame->dlc; i++){
         if(i < 4){
-            frame->data[i]= (rxdlr & (0xFF << (8*i))) >> (8*i);
+            frame->data[i]= (rxdlr & (0xFFU << (8*i))) >> (8*i);
         }else{
-            frame->data[i]=  (rxdhr & (0xFF << (8*(i-4)))) >> (8*(i-4));
+            frame->data[i]=  (rxdhr & (0xFFU << (8*(i-4)))) >> (8*(i-4));
         }
     }
     if(!pending_fifo){
-        CAN1->RF0R |= CAN_RF0R_RFOM0;
+        CAN1->RF0R = CAN_RF0R_RFOM0;
     }else{
-        CAN1->RF1R |= CAN_RF1R_RFOM1;
+        CAN1->RF1R = CAN_RF1R_RFOM1;
     }
     return 1;
 }

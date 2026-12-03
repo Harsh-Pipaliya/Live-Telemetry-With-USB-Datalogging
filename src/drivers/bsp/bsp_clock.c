@@ -7,7 +7,11 @@ void Clock_Init()
     RCC->CR |= RCC_CR_HSION;
     while (!(RCC->CR & RCC_CR_HSIRDY));
 
-    RCC->PLLCFGR |= RCC_PLLCFGR_PLLSRC_HSI;
+    /* Set voltage scale 1 while the PLL is off for operation at 168 MHz. */
+    RCC->APB1ENR |= RCC_APB1ENR_PWREN;
+    (void)RCC->APB1ENR;
+    PWR->CR |= PWR_CR_VOS;
+
     /* PLLM = 16, PLLN = 336, PLLP = 0 (divide by 2 -> SYSCLK = 168 MHz), PLLQ = 7 (48 MHz for SDIOCLK) */
     RCC->PLLCFGR = (16 << 0U) | (336 << 6U) | (0 << 16U) | (7 << 24U);
 
@@ -16,6 +20,8 @@ void Clock_Init()
     RCC->CR |= RCC_CR_PLLON;
 
     while (!(RCC->CR & RCC_CR_PLLRDY));
+
+    while (!(PWR->CSR & PWR_CSR_VOSRDY));
 
     RCC->CFGR &= ~(RCC_CFGR_PPRE1 | RCC_CFGR_PPRE2);
     RCC->CFGR |= RCC_CFGR_PPRE1_DIV4 | RCC_CFGR_PPRE2_DIV2;

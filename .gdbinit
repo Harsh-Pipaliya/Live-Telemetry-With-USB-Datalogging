@@ -17,7 +17,7 @@ LoadSVD()
 end 
 
 svd_load STM32F446.svd
-file build/bin/bzr_datalogger_f446re.elf
+file build/bin/bzr_live_tele_f446re.elf
 target remote :3333
 monitor reset halt
 load

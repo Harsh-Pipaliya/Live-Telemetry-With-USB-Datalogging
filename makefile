@@ -1,4 +1,4 @@
-PROJECT_NAME = bzr_datalogger_f446re
+PROJECT_NAME = bzr_live_tele_f446re
 DEVICE = stm32f4x
 
 #TOOL-CHAIN
@@ -28,7 +28,7 @@ CPU_FLAGS = -mcpu=cortex-m4 -mthumb
 FPU_FLAGS = -mfloat-abi=hard -mfpu=fpv4-sp-d16
 INC_FLAGS = $(addprefix -I,$(INCLUDE_DIRS))
 DEF_FLAGS = -DSTM32F446xx
-C_FLAGS = $(CPU_FLAGS) $(INC_FLAGS) $(DEF_FLAGS) $(FPU_FLAGS) -Wall -Wextra -Wno-incompatible-pointer-types -O0 -g3 -fno-builtin 
+C_FLAGS = $(CPU_FLAGS) $(INC_FLAGS) $(DEF_FLAGS) $(FPU_FLAGS) -Wall -Wextra -MMD -MP -Og -g3 -fno-builtin
 LD_FLAGS = -T $(LINKER_SCRIPT) -nostdlib -Wl,-Map=$(BIN_DIR)/$(PROJECT_NAME).map
 
 #FIND SOURCES AND OBJECTS
@@ -42,9 +42,9 @@ $(OBJ_DIR)/%.o:%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(C_FLAGS) -c $< -o $@
 
-$(TARGET_ELF):$(OBJS)
+$(TARGET_ELF):$(OBJS) $(LINKER_SCRIPT)
 	@mkdir -p $(BIN_DIR)
-	$(CC) $(LD_FLAGS) $(OBJS) -o $@
+	$(CC) $(CPU_FLAGS) $(FPU_FLAGS) $(LD_FLAGS) $(OBJS) -lgcc -o $@
 	$(SIZE) $@
 
 $(TARGET_BIN): $(TARGET_ELF)
@@ -56,3 +56,5 @@ flash: $(TARGET_ELF)
 clean:
 	rm -rf $(BUILD_DIR)
 
+
+-include $(OBJS:.o=.d)

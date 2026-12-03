@@ -19,6 +19,6 @@ typedef enum {
 uint8_t Log_Init();
 LogWriteStatus Log_Write(const void* data_ptr,UINT data_size);
 void Log_Stop();
-void Log_Flush();
+uint8_t Log_Flush(void);
 
 #endif

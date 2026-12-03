@@ -20,7 +20,7 @@
 
 #define CAN1_ISR_TX_EN 0
 #define CAN1_ISR_RX0_EN 1
-#define CAN1_ISR_RX1_EN 1
+#define CAN1_ISR_RX1_EN 0
 
 typedef struct {
     uint32_t id;
