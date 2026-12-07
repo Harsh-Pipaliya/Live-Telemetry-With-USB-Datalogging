@@ -161,6 +161,9 @@ static SD_Status_t SD_SendCommand(uint32_t cmd, uint32_t arg, uint32_t resp_type
     }
 
     uint32_t sta = SDIO->STA;
+    if (cmd == CMD8_SEND_IF_COND) sd_debug.cmd8_sta = sta;
+    if (cmd == CMD55_APP_CMD) sd_debug.cmd55_sta = sta;
+    if (cmd == ACMD41_SD_SEND_OP_COND) sd_debug.acmd41_sta = sta;
     if (sta & SDIO_STA_CTIMEOUT) {
         SDIO->ICR = SDIO_ICR_CTIMEOUTC;
         SD_RecordError(SD_ERR_CMD0_TIMEOUT, cmd);
@@ -289,6 +292,10 @@ static void SD_GPIO_Init(void) {
     GPIOD->AFR[0] &= ~(0xFUL << (2 * 4));
     GPIOD->AFR[0] |= (12UL << (2 * 4));
 
+    /* Leave D1..D3 as pulled-up inputs during one-bit identification.
+     * DAT3 is also the SPI chip select sampled by the card during CMD0. */
+    GPIOC->MODER &= ~(GPIO_MODER_MODE9 | GPIO_MODER_MODE10 | GPIO_MODER_MODE11);
+
     /* Configure Card Detect (CD) pin */
     SD_CD_Init();
 }
@@ -336,6 +343,8 @@ SD_Status_t SD_Init(void) {
     sd_debug.sector_count = 0;
     sd_debug.is_sdhc = 0;
 
+    sd_debug.cmd8_sta = sd_debug.cmd55_sta = sd_debug.acmd41_sta = sd_debug.ocr = 0;
+
     /* 1. Init GPIOs and Peripheral clocks */
     SD_GPIO_Init();
 
@@ -353,6 +362,8 @@ SD_Status_t SD_Init(void) {
 
     /* Supply at least 74 clock cycles before sending CMD0 */
     SysTick_DelayMs(20);
+
+    sd_debug.data_lines_before_cmd0 = (GPIOC->IDR >> 8) & 15;
 
     /* 4. CMD0: GO_IDLE_STATE (Reset all cards to idle state) */
     status = SD_SendCommand(CMD0_GO_IDLE_STATE, 0, SDIO_RESP_NONE, NULL);
@@ -384,6 +395,7 @@ SD_Status_t SD_Init(void) {
     bool card_ready = false;
     while (SysTick_CNT - start < 1000U) {
         status = SD_SendAppCommand(ACMD41_SD_SEND_OP_COND, acmd41_arg, SDIO_RESP_SHORT, &resp);
+        if (status == SD_OK) sd_debug.ocr = resp;
         if (status == SD_OK && (resp & 0x80000000U)) {
             /* Card power-up status bit is 1: card ready */
             card_ready = true;
@@ -475,6 +487,8 @@ SD_Status_t SD_Init(void) {
 
     /* 13. Switch SDIO clock to high speed (4-bit mode) */
     /* WIDBUS = 01 (4-bit bus), CLKDIV = SDIO_CLKDIV */
+    GPIOC->MODER |= (2U << GPIO_MODER_MODE9_Pos) | (2U << GPIO_MODER_MODE10_Pos) |
+                    (2U << GPIO_MODER_MODE11_Pos);
     SD_SetClock(SDIO_CLKDIV, 1);
 
 #if SDIO_DEBUG_LOG

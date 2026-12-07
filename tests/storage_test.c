@@ -17,6 +17,12 @@ int main(void)
     assert(!Log_Init());
     inserted = 1;
     assert(Log_Init());
+    /* Read the backing medium directly, bypassing the FatFs directory cache.
+     * This test volume starts its data area at sector 65. RUNS is cluster 2,
+     * whose first two directory entries are dot and dot-dot. */
+    BYTE directory[512];
+    assert(disk_read(0, directory, 65, 1) == RES_OK);
+    assert(!memcmp(directory + 64, "RUN1    BIN", 11));
     for (unsigned i = 0; i < 64; ++i) assert(Log_Write(&frame, sizeof frame) == LOG_WRITE_OK);
     assert(Log_Flush());
     Log_Stop();

@@ -13,6 +13,9 @@ FIL File;
 #define MAX_LOG_FILES 1000
 
 char file_name[20];
+/* Inspect over SWD, including when a mount attempt fails before any file exists. */
+volatile FRESULT log_fs_result;
+volatile uint32_t log_init_stage; /* 1 mount, 2 folder, 3 find name, 4 open, 5 sync, 6 ready */
 
 
 DWORD get_fattime(void) {
@@ -53,7 +56,7 @@ uint8_t Log_Get_File(char* file_name){
     uint32_t count=1;
     while(count< MAX_LOG_FILES){
         Log_Format_Name(file_name,count);
-        res = f_stat(file_name,&fno);
+        res = log_fs_result = f_stat(file_name,&fno);
         if(res==FR_NO_FILE){
             return 1;
         }else if(res!=FR_OK){
@@ -66,19 +69,22 @@ uint8_t Log_Get_File(char* file_name){
 
 uint8_t Log_Init(){
     FRESULT res;
-    res = f_mount(&FatFs,STORAGE_DRIVE, 1);
+    log_init_stage = 1;
+    res = log_fs_result = f_mount(&FatFs,STORAGE_DRIVE, 1);
     if (res != FR_OK) {
         return 0;
     }
-    f_chdrive(STORAGE_DRIVE);
+    log_init_stage = 2;
+    log_fs_result = f_chdrive(STORAGE_DRIVE);
+    if (log_fs_result != FR_OK) return 0;
     
-    res= f_chdir(STORAGE_FOLDER);
+    res = log_fs_result = f_chdir(STORAGE_FOLDER);
     if(res==FR_NO_PATH){
-        res = f_mkdir(STORAGE_FOLDER);
+        res = log_fs_result = f_mkdir(STORAGE_FOLDER);
         if(res!=FR_OK){
             return 0;
         }
-        res = f_chdir(STORAGE_FOLDER);
+        res = log_fs_result = f_chdir(STORAGE_FOLDER);
         if(res!=FR_OK){
             return 0;
         }
@@ -86,14 +92,24 @@ uint8_t Log_Init(){
         return 0;
     }
 
+    log_init_stage = 3;
     if(!Log_Get_File(file_name)){
         return 0;
     }
-    res = f_open(&File,file_name,FA_WRITE | FA_CREATE_NEW);
+    log_init_stage = 4;
+    res = log_fs_result = f_open(&File,file_name,FA_WRITE | FA_CREATE_NEW);
     if(res!=FR_OK){
         return 0;
     }
 
+    /* Previously returned success before FatFs had committed the directory entry. */
+    log_init_stage = 5;
+    log_fs_result = f_sync(&File);
+    if (log_fs_result != FR_OK) {
+        f_close(&File);
+        return 0;
+    }
+    log_init_stage = 6;
     return 1;
 }
 

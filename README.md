@@ -21,7 +21,7 @@ The first commit contains the supplied **copy** project. Its application had SD 
 | Ra-02 VCC / GND | 3.3 V / common ground | Regulated supply with TX current headroom |
 | Ra-02 DIO0–DIO5 | Unconnected | Firmware reads TxDone over SPI |
 
-Connect a matching antenna before powering the module. Ai-Thinker specifies up to 105 mA for the module. Allow for simultaneous radio transmission and SD writes. If the socket has no card-detect wire, set `SD_USE_CARD_DETECT` to `0` and rebuild. With the default setting an unwired PC7 reads high and reports an absent card. [SD configuration](include/bsp_sdio.h) · [Nucleo header pinout](https://www.st.com/resource/en/user_manual/dm00105823.pdf#page=59) · [Ra-02 specifications](https://docs.ai-thinker.com/en/Ra-02/index.html)
+Connect a matching antenna before powering the module. Ai-Thinker specifies up to 105 mA for the module. Allow for simultaneous radio transmission and SD writes. The current firmware probes the card directly. Set SD_USE_CARD_DETECT to 1 only when the socket has a verified active-low switch on PC7. [SD configuration](include/bsp_sdio.h) · [Nucleo header pinout](https://www.st.com/resource/en/user_manual/dm00105823.pdf#page=59) · [Ra-02 specifications](https://docs.ai-thinker.com/en/Ra-02/index.html)
 
 ## Build and flash
 
@@ -52,6 +52,13 @@ The default holds up to 32 pending keys and puts up to four records in a packet.
 - For range, compare the default profile with SF9 while holding antenna placement, power and bandwidth steady. Log sequence gaps and sample age at successive distances through the 900 m point.
 - For faster updates, try a wider bandwidth at both ends or increase the batch size. Change one setting per run. The firmware enables low-data-rate optimization when symbol time exceeds 16 ms.
 - The transmitter calculates silence from packet airtime and `TELEMETRY_DUTY_PERCENT`. It also applies `TELEMETRY_GAP_MS` as a minimum. India's 2022 notification lists an operating condition of 10 mW ERP and up to 10% duty cycle in 433.05–434.79 MHz. Include antenna gain and cable loss when checking ERP, and confirm the venue's channel and operating conditions. [Department of Telecommunications notification, table row 1](https://www.eservices.dot.gov.in/sites/default/files/circular-notifications/the-use-of-low-power-radio-frequency-devices-in-the-frequency-band-433.05-to-434.79-mhz-exemption-from-license-rules-2022.pdf#page=5)
+
+## SD operation and fault isolation
+
+1. With logger power off, seat a FAT16/FAT32 card in the car logger. Power up. FatFs mounts drive 0, creates or enters RUNS, chooses the first unused RUN1.BIN through RUN999.BIN and syncs the new entry immediately. With no received CAN frames a healthy run file has zero bytes.
+2. Feed CAN frames and check the file grows by 16 bytes for each recorded frame. Stop the CAN source, allow the receive queue to drain and at least two seconds for the one-second sync interval on a healthy card. Power down the logger including any external supply, then remove the card and inspect it in a PC card reader. The NOD_F446RE ST-LINK drive on the PC is the programmer volume. Use the actual SD card to inspect RUNS.
+3. For debugging, attach ST-LINK over SWD using the matching ELF. COM6 carries binary UART telemetry. Watch log_init_stage (1 mount, 2 directory, 3 filename, 4 open, 5 initial sync, 6 ready), log_fs_result, file_name, sd_records_written and sd_flush_failures. The main loop retries a failed mount about five seconds after the prior attempt completes.
+4. At stage 1 with FR_NOT_READY, inspect sd_debug. A value of 0x4 in cmd8_sta or cmd55_sta means command timeout. If acmd41_sta and ocr are both zero, check whether CMD55 received a response. A data_lines_before_cmd0 value of 0x7 means PC8–PC10 read high and PC11/DAT3 reads low. Check power and ground at the socket, continuity of CLK (PC12) and CMD (PD2), and the DAT3 pull-up and routing (PC11). Compare socket pin labels to the wiring table. Power-cycle the card after correcting the wiring. At FR_NO_FILESYSTEM with successful card identification, check the card's filesystem in a reader and use a known FAT16/FAT32 test card.
 
 ## Bench verification
 
