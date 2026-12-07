@@ -23,6 +23,18 @@ The first commit contains the supplied **copy** project. Its application had SD 
 
 Connect a matching antenna before powering the module. Ai-Thinker specifies up to 105 mA for the module. Allow for simultaneous radio transmission and SD writes. The current firmware probes the card directly. Set SD_USE_CARD_DETECT to 1 only when the socket has a verified active-low switch on PC7. [SD configuration](include/bsp_sdio.h) · [Nucleo header pinout](https://www.st.com/resource/en/user_manual/dm00105823.pdf#page=59) · [Ra-02 specifications](https://docs.ai-thinker.com/en/Ra-02/index.html)
 
+For a GMOD-MICROSD breakout exposing all native card signals, check the following mapping with the power off. The labels reflect the shared SD/SPI names on the card contacts. Verify continuity on the assembled board. The GLYPH SPI example leaves D1 and D2 unused and assigns CS to a GLYPH pin called RX.
+
+| GMOD label | Four-bit SD function | NUCLEO-F446RE destination |
+|---|---|---|
+| SCK | CLK | PC12, CN7 pin 3 |
+| MO | Bidirectional CMD | PD2, CN7 pin 4 |
+| MI | DAT0 | PC8, CN10 pin 2 |
+| D1 | DAT1 | PC9, CN10 pin 1 |
+| D2 | DAT2 | PC10, CN7 pin 1 |
+| CS | DAT3 | PC11, CN7 pin 2 |
+| 3V3, GND | Power | 3.3 V and common ground |
+
 ## Build and flash
 
 Use GNU Make and Arm GNU GCC with the included CMSIS and FatFs sources. The Makefile uses POSIX shell utilities. On Windows, use Git Bash with Arm GCC and GNU Make on PATH. If GNU Make is installed as `mingw32-make`, use that command name.
