@@ -43,6 +43,12 @@ The first command builds `build/bin/bzr_live_tele_f446re.bin` and its ELF. The s
 
 A quiet CAN bus produces no radio packets. Local TxDone counts completed transmissions. The receiver will use sequence numbers to measure delivery. [Main loop](src/app/main.c) · [Packet encoder](src/app/telemetry.c) · [Radio driver](src/drivers/bsp/sx1278.c) · [SPI pins](src/drivers/bsp/radio_spi.c) · [ESP32 packet specification and test vector](docs/radio-packet.md)
 
+## Testing the radio from the laptop
+
+The KYC app can act as the car's CAN bus. Connect the Nucleo's ST-LINK port and the pit ESP32 to the same laptop. In `main5.py`, connect both ports and start the loopback test in the Radio Monitor. The app sends simulated frames to the Nucleo as USB ID 0x50. The Nucleo puts them only into the radio queue. They are not echoed to USB and not written to the SD card. The app then checks every record the ESP32 decodes against what it sent.
+
+Once a second the Nucleo also reports its TxDone count, fault count, modem state and accepted test frames on USB ID 0x40. That shows from the laptop whether the Ra-02 actually completed transmissions, even when nothing reaches the pits. Real CAN traffic, logging and the radio sampling rules are unchanged. [Frame formats](docs/laptop-radio-test.md)
+
 ## Tuning for 900 m
 
 Edit the [telemetry configuration](include/telemetry_config.h) and rebuild. The initial profile is **433.92 MHz, 125 kHz bandwidth, SF7, coding rate 4/5, payload CRC enabled, eight preamble symbols, sync word 0x12 and +8 dBm conducted output**. Use explicit headers and normal IQ at the receiver. The transmitter supports SF7–12, four bandwidths from 62.5 to 500 kHz, coding rates 4/5–4/8, power 2–17 dBm, and configurable preamble, frequency, sync word, CRC, queue size and packet capacity.
@@ -61,4 +67,4 @@ The default holds up to 32 pending keys and puts up to four records in a packet.
 4. Repeat with the radio disconnected before power-up. USB and SD should still record the frames. Repeat with the radio and antenna connected and watch `radio_completed` increase. Actual RF delivery and the 900 m range need a second radio and track measurements.
 5. In the debugger, inspect `can_queue_drops`, `can_fifo_overruns`, `serial_tx_drops`, `sd_records_written`, `sd_records_missed`, `sd_flush_failures`, `radio_faults`, `telemetry_replaced` and `telemetry_overflow`. A radio replacement counts an intentionally superseded sample. A CAN input drop affects all three outputs. SD writes count FatFs acceptance and the once-per-second sync commits buffered data. A failed write can leave an incomplete final record in its segment.
 
-Run `python tests/run.py` with a native GCC on PATH. The tests exercise two modem profiles, the packet vector, CAN/UART queue wraparound, USB escaping and CRC, real FatFs on an in-memory FAT16 volume, and the transmitter main loop with independent SD and radio outages. Hardware SDIO timing, vehicle load and track range require physical measurements.
+Run `python tests/run.py` with a native GCC on PATH. The tests exercise two modem profiles, the packet vector, CAN/UART queue wraparound, USB escaping and CRC, real FatFs on an in-memory FAT16 volume, the transmitter main loop with independent SD and radio outages, and the laptop radio test path. Hardware SDIO timing, vehicle load and track range require physical measurements.

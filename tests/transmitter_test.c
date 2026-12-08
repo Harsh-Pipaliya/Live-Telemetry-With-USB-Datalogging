@@ -28,6 +28,7 @@ void Serial_Send(const Serial_TypeDef *s)
         ++wired_count;
     } else if (s->id == SERIAL_SYNC_ID) ++sync_count;
 }
+uint8_t Serial_Receive(Serial_TypeDef *s) { (void)s; return 0; } /* No laptop test frames. */
 
 int CAN_App_Receive(CAN_Frame_TypeDef *f, uint32_t *ts)
 {

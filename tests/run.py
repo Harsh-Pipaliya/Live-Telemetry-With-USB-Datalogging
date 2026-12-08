@@ -27,3 +27,4 @@ with tempfile.TemporaryDirectory() as temp:
     run("sd_fat16", "tests/storage_test.c tests/fat16.c src/app/log.c lib/src/fatfs/ff.c")
     run("transmitter_integration", "tests/transmitter_test.c tests/fat16.c src/app/log.c "
                                    "lib/src/fatfs/ff.c src/app/telemetry.c src/drivers/bsp/sx1278.c")
+    run("laptop_radio_test", "tests/radio_link_test.c src/app/telemetry.c src/drivers/bsp/sx1278.c")

@@ -107,6 +107,11 @@ bool Radio_Ready(uint32_t now)
     return state == IDLE;
 }
 
+uint8_t Radio_State(void)
+{
+    return (uint8_t)state;
+}
+
 bool Radio_Start(const uint8_t *payload, uint8_t length, uint32_t now)
 {
     if (state != IDLE || !length) return false;
