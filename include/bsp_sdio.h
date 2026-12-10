@@ -22,7 +22,7 @@
 #define SD_BLOCK_SIZE        512
 
 /* Card Detect (CD) GPIO configuration (Active-Low: shorted to GND when card inserted) */
-#define SD_USE_CARD_DETECT   1 /* Set to 0 if socket CD is unconnected. */
+#define SD_USE_CARD_DETECT   0 /* Probe the card over SDIO. Set to 1 for a verified PC7 switch. */
 #define SD_CD_GPIO_PORT      GPIOC
 #define SD_CD_GPIO_PIN       7U
 #define SD_CD_RCC_AHB1ENR    RCC_AHB1ENR_GPIOCEN
@@ -62,6 +62,9 @@ typedef struct {
     uint32_t    sector_count;   /* Card capacity in 512-byte sectors */
     uint8_t     is_sdhc;        /* 1: SDHC/SDXC (block addr), 0: SDSC (byte addr) */
     uint8_t     card_type;      /* Card type detected */
+    /* Last initialization attempt, before command flags were cleared. */
+    uint32_t    cmd8_sta, cmd55_sta, acmd41_sta, ocr;
+    uint32_t    data_lines_before_cmd0; /* PC8..PC11 in bits 0..3. */
 } SD_DebugInfo_t;
 
 extern volatile SD_DebugInfo_t sd_debug;

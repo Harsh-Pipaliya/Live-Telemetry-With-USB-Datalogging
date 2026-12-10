@@ -594,3 +594,15 @@ SysTick is a core exception enabled by its own control register. HCLK/8 at 168 M
 ## src/drivers/bsp/startup.c
 
 This build uses the hard-float ABI. The startup routine grants access to the FPU before compiled C code executes.
+
+
+## SD mount diagnostics
+
+```c
+// #define SD_USE_CARD_DETECT 1
+// res = f_open(&File, file_name, FA_WRITE | FA_CREATE_NEW);
+// if (res != FR_OK) return 0;
+// return 1;
+```
+
+The default now probes the physical card over SDIO because an unconnected switch can report absence. File creation now syncs the directory entry before reporting success, including when the CAN bus is idle. Startup keeps DAT1–DAT3 as pulled-up inputs until the bus-width change. The debugger records individual command flags and the pin sample before CMD0 so a card initialization failure can be distinguished from a FatFs failure.
