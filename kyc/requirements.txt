@@ -1,0 +1,6 @@
+matplotlib>=3.7
+openpyxl>=3.1
+pyserial>=3.5
+
+pillow
+opencv-python-headless

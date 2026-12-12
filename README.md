@@ -1,8 +1,16 @@
 # Formula Bharat car transmitter
 
-The NUCLEO-F446RE receives classic CAN at 500 kbit/s, records frames on a four-bit SDIO card, streams the existing binary format over ST-LINK USB serial, and sends sampled raw CAN over an Ra-02. The pit receiver will be a separate ESP32-S3 project. Sensor names, scaling and units can be added there when the team has a CAN database.
+The NUCLEO-F446RE receives classic CAN at 500 kbit/s, records frames on a four-bit SDIO card, streams the existing binary format over ST-LINK USB serial, and sends sampled raw CAN over an Ra-02. The [pit receiver](receiver/README.md) defaults to the classic ESP32-WROOM-32. Sensor names, scaling and units can be added there when the team has a CAN database.
 
 The first commit contains the supplied **copy** project. Its application had SD logging commented out. This build enables that SD driver and retains the wired record layouts. Replaced code and the reason for each change are in [the commented source notes](docs/previous-code.md).
+
+## Bullz KYC pit dashboard
+
+From the `kyc` folder, run `python -m pip install -r requirements.txt` and `python main5.py`. Click **Open web dashboard** for the local React dashboard. The compiled site is bundled in `dashboard/public`. Use **Preview** with both boards disconnected. To rebuild after editing web sources, run `npm ci` and `npm run build` inside `kyc/dashboard`.
+
+For a bench test, connect the STM32 and ESP32 on their respective local ports at 115200 baud. Select **Sensor demo** and **Start demo**. The **WASD & toggles** and **Custom frame** tabs send radio-only test events. At the track, connect only the pit ESP32 to the laptop. Rates use a trailing 10-second window.
+
+![Dashboard preview](kyc/dashboard/preview.png)
 
 ## Wiring the car
 
